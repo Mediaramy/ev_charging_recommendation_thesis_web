@@ -1,0 +1,12 @@
+# macOS
+.DS_Store
+
+# Raw data and notebooks never belong in this public repository
+*.csv
+*.tsv
+*.xlsx
+*.parquet
+*.pkl
+*.npz
+*.ipynb
+.ipynb_checkpoints/

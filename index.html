@@ -1,0 +1,1671 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Rethinking EV Charging Station Recommendation | Lam Lee</title>
+    <meta
+      name="description"
+      content="Master's thesis by Lam Lee, Korea University. EV charging stations ranked by what is around them and by what each driver has used before."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Rethinking EV Charging Station Recommendation: The Role of Nearby Amenities and User Context" />
+    <meta
+      property="og:description"
+      content="Master's thesis by Lam Lee, Korea University. EV charging stations ranked by what is around them and by what each driver has used before."
+    />
+    <meta name="theme-color" content="#3a1b7d" />
+    <link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href="assets/img/city.webp" as="image" />
+    <link rel="stylesheet" href="assets/css/base.css" />
+    <link rel="stylesheet" href="assets/css/sections.css" />
+  </head>
+  <body>
+    <noscript
+      ><h1>Rethinking EV Charging Station Recommendation: The Role of Nearby Amenities and User Context</h1>
+      <p>Master's thesis by Lam Lee, Korea University. Please turn on JavaScript to see the interactive page.</p></noscript
+    >
+    <div id="app"></div>
+
+    <template id="page">
+      <div class="hero-box">
+        <div id="top">
+          <header class="hero-area">
+            <h1 class="hero-title">Rethinking EV Charging Station Recommendation: The Role of Nearby Amenities and User Context</h1>
+            <p class="hero-text">
+              <span class="hero-part">Lam Lee</span><br />Advisor: Prof. SeongKu Kang<br />Graduate School of SW·AI Convergence, Korea University · Master's Thesis
+            </p>
+          </header>
+
+          <div class="hero-box-2">
+            <div class="hero-box-3">
+              <button class="hero-button" on:click="{{toggleNote}}" aria-expanded="{{note}}">
+                <svg aria-hidden="true" width="17" height="19" viewBox="0 0 17 19" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linejoin="round">
+                  <path d="M2 1.5h8l5 5v11H2z"></path>
+                  <path d="M10 1.5v5h5M5 10.5h7M5 14h7"></path></svg
+                >Thesis
+              </button>
+              <a
+                class="vid hero-link"
+                href="https://drive.google.com/file/d/1VeWYpCG0c_yp4uo5W1xNA9C3OLLEiHDH/view"
+                target="_blank"
+                rel="noopener"
+                aria-label="Video of the thesis talk, opens in a new tab"
+                ><svg aria-hidden="true" width="20" height="16" viewBox="0 0 20 16">
+                  <rect x="0" y="0" width="20" height="16" rx="4" fill="#ffffff"></rect>
+                  <path d="M8 4.5 L14 8 L8 11.5 Z" fill="#3a1b7d"></path></svg
+                >Video</a
+              >
+              <x-if test="{{note}}"><p class="hero-text-2" role="status">The full thesis will be available after February 2027.</p></x-if>
+            </div>
+          </div>
+
+          <section class="map-area" aria-label="Charging sites in Palo Alto">
+            <div class="map-box">
+              <div class="map-box-2">
+                <div
+                  class="map-box-3"
+                  on:pointerdown="{{down}}"
+                  on:pointermove="{{move}}"
+                  on:pointerup="{{up}}"
+                  on:pointerleave="{{up}}"
+                  style="transform: {{tf}}; transition: {{tr}}; cursor: {{cursor}}; touch-action: {{touch}}"
+                >
+                  <img class="map-image" src="assets/img/city.webp" alt="Street map of Palo Alto" draggable="false" />
+                  <x-if test="{{detail}}"><img class="map-image-2" src="assets/img/city-detail.webp" alt="" draggable="false" style="opacity: {{zoomed}}" /></x-if>
+                </div>
+                <x-if test="{{hasSite}}"
+                  ><span class="map-part" aria-hidden="true" style="left: {{cur.x}}; top: {{cur.y}}; width: {{ringW}}; transition: {{trPin}}"></span
+                ></x-if>
+                <x-for each="{{sites}}" as="s"
+                  ><button
+                    class="pin map-button"
+                    on:click="{{s.go}}"
+                    aria-label="{{s.n}}"
+                    aria-pressed="{{s.on}}"
+                    style="left: {{s.x}}; top: {{s.y}}; z-index: {{s.zi}}; transition: {{trPin}}"
+                  >
+                    <span class="bd map-part-2" style="background: {{s.bg}}"
+                      ><svg aria-hidden="true" width="18" height="20" viewBox="0 0 18 20">
+                        <path d="M10.500 1 L2.500 11.500 h5 L6.500 19 L15.500 7.800 h-5.500 z" fill="{{s.fg}}"></path></svg></span
+                    ><span class="map-part-3" style="background: {{s.dot}}"></span><b class="map-label" style="{{s.side}}">{{s.n}}</b>
+                  </button></x-for
+                >
+                <div class="map-box-4" role="group" aria-label="Map zoom">
+                  <button class="map-button-2" on:click="{{zin}}" aria-label="Zoom in">+</button
+                  ><button class="map-button-3" on:click="{{zout}}" aria-label="Zoom out">−</button>
+                </div>
+              </div>
+              <div class="{{cardc}} map-box-5">
+                <x-if test="{{noSite}}"
+                  ><p class="map-text">33 chargers at 8 sites</p>
+                  <p class="map-text-2">Select a site to see the 500&nbsp;m around it.</p>
+                  <label class="sel map-field"
+                    >Go to a site<select class="map-select" on:change="{{pick}}">
+                      <option value="-1">Select</option>
+                      <option value="0">Bryant</option>
+                      <option value="1">Hamilton</option>
+                      <option value="2">High</option>
+                      <option value="3">Webster</option>
+                      <option value="4">Cambridge</option>
+                      <option value="5">Ted Thompson</option>
+                      <option value="6">Rinconada</option>
+                      <option value="7">Mitchell Park</option>
+                    </select></label
+                  ></x-if
+                >
+                <x-if test="{{hasSite}}"
+                  ><p class="map-text-3">{{cur.n}}</p>
+                  <p class="map-text-4">{{cur.a}}, Palo Alto</p>
+                  <dl class="map-facts">
+                    <div>
+                      <dd class="map-fact">{{cur.ch}}</dd>
+                      <dt>chargers</dt>
+                    </div>
+                    <div>
+                      <dd class="map-fact">{{cur.ss}}</dd>
+                      <dt>sessions, 2011 to 2019</dt>
+                    </div>
+                    <div>
+                      <dd class="map-fact">{{cur.st}}</dd>
+                      <dt>median stay</dt>
+                    </div>
+                    <div>
+                      <dd class="map-fact">{{cur.tot}}</dd>
+                      <dt>places within 500 m</dt>
+                    </div>
+                  </dl>
+                  <div class="button-row">
+                    <button class="map-button-4" on:click="{{toAmen}}">See the amenities</button><button class="map-button-5" on:click="{{all}}">All sites</button>
+                  </div></x-if
+                >
+              </div>
+            </div>
+            <p class="map-text-5">Map data © OpenStreetMap contributors</p>
+          </section>
+
+          <section class="tinted">
+            <div class="why-box">
+              <h2 class="why-title">Why Nearby Amenities</h2>
+              <div class="wh">
+                <div class="why-box-2">
+                  <svg class="icon" aria-hidden="true" width="50" height="50" viewBox="0 0 60 60" fill="none">
+                    <circle cx="30" cy="30" r="27" fill="#d9ccf3"></circle>
+                    <path d="M30 30 V12 A18 18 0 1 1 13 36 Z" fill="#6f45c9"></path>
+                    <path d="M30 15 V30 L41 37" stroke="#2b1560" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path>
+                  </svg>
+                  <div>
+                    <h3 class="why-title-2">Two hours at the charger</h3>
+                    <p class="why-text">The median stay is 124.9 minutes, time for a coffee, a meal or errands.</p>
+                  </div>
+                </div>
+                <div class="why-box-2">
+                  <svg class="icon" aria-hidden="true" width="50" height="50" viewBox="0 0 60 60" fill="none">
+                    <rect x="5" y="10" width="22" height="40" rx="5" fill="#bda8e8"></rect>
+                    <rect x="33" y="10" width="22" height="40" rx="5" fill="#6f45c9"></rect>
+                    <path d="M17.500 17 l-7 13 h5.500 l-2 11 l8 -14 h-5.500z" fill="#2b1560"></path>
+                    <path d="M45.500 17 l-7 13 h5.500 l-2 11 l8 -14 h-5.500z" fill="#ffffff"></path>
+                  </svg>
+                  <div>
+                    <h3 class="why-title-2">Chargers alike in speed</h3>
+                    <p class="why-text">All 33 are Level-2 with nearly the same estimated maximum power, so speed cannot tell one from another.</p>
+                  </div>
+                </div>
+                <div class="why-box-2">
+                  <svg class="icon" aria-hidden="true" width="50" height="50" viewBox="0 0 60 60" fill="none">
+                    <path d="M30 30 L56 43 L30 56 L4 43 Z" fill="#3a1b7d"></path>
+                    <path d="M30 17 L56 30 L30 43 L4 30 Z" fill="#8a62d8"></path>
+                    <path d="M30 4 L56 17 L30 30 L4 17 Z" fill="#d9ccf3"></path>
+                  </svg>
+                  <div>
+                    <h3 class="why-title-2">One layer at a time</h3>
+                    <p class="why-text">Amenities and user context are added separately to explain each gain.</p>
+                  </div>
+                </div>
+              </div>
+              <div class="rk">
+                <div class="why-box-3">
+                  <svg class="icon" aria-hidden="true" width="46" height="46" viewBox="0 0 60 60" fill="none">
+                    <path d="M4 41 A26 26 0 0 1 56 41 A4 4 0 0 1 52 45 H8 A4 4 0 0 1 4 41 Z" fill="#d9ccf3"></path>
+                    <path d="M12 38 A18 18 0 0 1 39 22.400" stroke="#6f45c9" stroke-width="6" stroke-linecap="round"></path>
+                    <path d="M30 39 L42 26" stroke="#2b1560" stroke-width="4.500" stroke-linecap="round"></path>
+                    <circle cx="30" cy="39" r="4.500" fill="#2b1560"></circle>
+                  </svg>
+                  <div>
+                    <h3 class="why-title-3">Speed-based ranking</h3>
+                    <p class="why-text-2">Charging speed, arrival time</p>
+                  </div>
+                </div>
+                <svg
+                  aria-hidden="true"
+                  width="40"
+                  height="24"
+                  viewBox="0 0 40 24"
+                  fill="none"
+                  stroke="#6f45c9"
+                  stroke-width="3"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="M5 12 H34 M25 4 L34 12 L25 20"></path>
+                </svg>
+                <div class="why-box-4">
+                  <svg class="icon" aria-hidden="true" width="46" height="46" viewBox="0 0 60 60" fill="none">
+                    <path d="M30 3 C17.500 3 8.500 12 8.500 23.500 C8.500 38 24 50 30 57 C36 50 51.500 38 51.500 23.500 C51.500 12 42.500 3 30 3 Z" fill="#d9ccf3"></path>
+                    <path d="M18.500 17 h19 v9 a7 7 0 0 1 -7 7 h-5 a7 7 0 0 1 -7 -7 z" fill="#3a1b7d"></path>
+                    <path d="M37.500 19.500 h2.500 a3.500 3.500 0 0 1 0 7 h-3" stroke="#3a1b7d" stroke-width="2.600"></path>
+                  </svg>
+                  <div>
+                    <h3 class="why-title-3">Place-based ranking</h3>
+                    <p class="why-text-3">Nearby amenities, user context</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <section class="overview-area" id="overview">
+          <div class="overview-box">
+            <h2 class="overview-title">Project Overview</h2>
+            <p class="overview-text">The study in five stages, from real charging records to a ranking that can be explained.</p>
+          </div>
+          <div id="tabtop"></div>
+          <div class="tabs-box" id="tabbar">
+            <div class="tabs" role="tablist" aria-label="Project overview">
+              <x-for each="{{tabs}}" as="t"
+                ><button class="tab" role="tab" aria-selected="{{t.on}}" on:click="{{t.go}}" style="border: 2px solid {{t.bd}}; background: {{t.bg}}">
+                  <span class="no" aria-hidden="true" style="background: {{t.c}}; color: {{t.f}}">{{t.i}}</span>{{t.t}}
+                </button></x-for
+              >
+            </div>
+            <x-if test="{{hasSubs}}"
+              ><nav class="subs" aria-label="Sections in this tab">
+                <x-for each="{{subs}}" as="u"
+                  ><button class="sub tabs-button" on:click="{{u.go}}" aria-current="{{u.on}}" style="border-bottom: 3px solid {{u.bd}}; color: {{u.fg}}">
+                    {{u.t}}
+                  </button></x-for
+                >
+              </nav></x-if
+            >
+          </div>
+          <div class="tabs-box-2">
+            <div class="tabs-box-3" id="panel" role="tabpanel" style="min-height: {{pmin}}">
+              <x-if test="{{is0}}">
+                <section class="stack" id="d0">
+                  <div>
+                    <h3 class="section-title">Charging records and the places around them</h3>
+                    <p class="lead-72">Public charging records from the City of Palo Alto are joined with the points of interest within 500 m of each site.</p>
+                  </div>
+                  <dl class="data-facts">
+                    <div class="data-box">
+                      <dt class="muted-small">Level-2 chargers at 8 sites</dt>
+                      <dd class="data-fact">33</dd>
+                    </div>
+                    <div class="data-box">
+                      <dt class="muted-small">Sessions, 2011 to 2019</dt>
+                      <dd class="data-fact">227,729</dd>
+                    </div>
+                    <div class="data-box">
+                      <dt class="muted-small">Points of interest</dt>
+                      <dd class="data-fact">503</dd>
+                    </div>
+                    <div class="data-box">
+                      <dt class="muted-small">Amenity categories</dt>
+                      <dd class="data-fact">9</dd>
+                    </div>
+                  </dl>
+                </section>
+                <section class="stack" id="d1">
+                  <div>
+                    <h3 class="section-title">Nearby amenities at each charging site</h3>
+                    <p class="lead-72">Choose a site here or on the map. Then choose a category to see it alone.</p>
+                  </div>
+                  <div class="amenities-box" role="group" aria-label="Charging site">
+                    <div>
+                      <p class="amenities-text">Downtown</p>
+                      <div class="button-row">
+                        <x-for each="{{mD}}" as="m"
+                          ><button class="amenities-button" on:click="{{m.go}}" aria-pressed="{{m.on}}" style="background: {{m.bg}}; color: {{m.fg}}">
+                            {{m.n}}
+                          </button></x-for
+                        >
+                      </div>
+                    </div>
+                    <div>
+                      <p class="amenities-text">Neighborhood</p>
+                      <div class="button-row">
+                        <x-for each="{{mN}}" as="m"
+                          ><button class="amenities-button" on:click="{{m.go}}" aria-pressed="{{m.on}}" style="background: {{m.bg}}; color: {{m.fg}}">
+                            {{m.n}}
+                          </button></x-for
+                        >
+                      </div>
+                    </div>
+                    <div>
+                      <p class="amenities-text">Public facility</p>
+                      <div class="button-row">
+                        <x-for each="{{mP}}" as="m"
+                          ><button class="amenities-button" on:click="{{m.go}}" aria-pressed="{{m.on}}" style="background: {{m.bg}}; color: {{m.fg}}">
+                            {{m.n}}
+                          </button></x-for
+                        >
+                      </div>
+                    </div>
+                  </div>
+                  <div class="amenities-box-2">
+                    <div class="amenities-box-3">
+                      <img class="amenities-image" src="{{site.img}}" alt="Street map around the {{site.n}} site" />
+                      <span class="amenities-part" aria-hidden="true"></span>
+                      <x-for each="{{p0}}" as="a"
+                        ><span class="pl amenities-part-2" style="left: {{a.x}}; top: {{a.y}}; width: {{g0.s}}; z-index: {{g0.z}}; opacity: {{g0.o}}"
+                          ><span class="amenities-part-3" style="opacity: {{g0.io}}"
+                            ><svg
+                              class="block"
+                              aria-hidden="true"
+                              width="100%"
+                              viewBox="0 0 22 22"
+                              fill="none"
+                              stroke="#140b2a"
+                              stroke-width="2"
+                              stroke-linecap="round"
+                              stroke-linejoin="round"
+                            >
+                              <path d="M4 8h11v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM15 9h1.500a2.500 2.500 0 0 1 0 5H15M8 2v3M11.500 2v3"></path></svg></span
+                          ><span class="nm" style="{{a.side}}">{{a.n}}</span></span
+                        ></x-for
+                      >
+                      <x-for each="{{p1}}" as="a"
+                        ><span class="pl amenities-part-4" style="left: {{a.x}}; top: {{a.y}}; width: {{g1.s}}; z-index: {{g1.z}}; opacity: {{g1.o}}"
+                          ><span class="amenities-part-3" style="opacity: {{g1.io}}"
+                            ><svg
+                              class="block"
+                              aria-hidden="true"
+                              width="100%"
+                              viewBox="0 0 22 22"
+                              fill="none"
+                              stroke="#140b2a"
+                              stroke-width="2"
+                              stroke-linecap="round"
+                              stroke-linejoin="round"
+                            >
+                              <path
+                                d="M6 2.500v5a2.200 2.200 0 0 0 4.400 0v-5M8.200 10v9.500M15.500 2.500c-2 1.500-2.700 4-2.700 7.500h2.700M15.500 2.500v17"
+                              ></path></svg></span
+                          ><span class="nm" style="{{a.side}}">{{a.n}}</span></span
+                        ></x-for
+                      >
+                      <x-for each="{{p2}}" as="a"
+                        ><span class="pl amenities-part-5" style="left: {{a.x}}; top: {{a.y}}; width: {{g2.s}}; z-index: {{g2.z}}; opacity: {{g2.o}}"
+                          ><span class="amenities-part-3" style="opacity: {{g2.io}}"
+                            ><svg
+                              class="block"
+                              aria-hidden="true"
+                              width="100%"
+                              viewBox="0 0 22 22"
+                              fill="none"
+                              stroke="#140b2a"
+                              stroke-width="2"
+                              stroke-linecap="round"
+                              stroke-linejoin="round"
+                            >
+                              <path d="M4 7h14l-1 12H5zM8 9V6a3 3 0 0 1 6 0v3"></path></svg></span
+                          ><span class="nm" style="{{a.side}}">{{a.n}}</span></span
+                        ></x-for
+                      >
+                      <x-for each="{{p3}}" as="a"
+                        ><span class="pl amenities-part-6" style="left: {{a.x}}; top: {{a.y}}; width: {{g3.s}}; z-index: {{g3.z}}; opacity: {{g3.o}}"
+                          ><span class="amenities-part-3" style="opacity: {{g3.io}}"
+                            ><svg
+                              class="block"
+                              aria-hidden="true"
+                              width="100%"
+                              viewBox="0 0 22 22"
+                              fill="none"
+                              stroke="#140b2a"
+                              stroke-width="2"
+                              stroke-linecap="round"
+                              stroke-linejoin="round"
+                            >
+                              <path d="M2.500 9h17l-2 10h-13zM7.500 9l3-6M14.500 9l-3-6M9 12.500v3M13 12.500v3"></path></svg></span
+                          ><span class="nm" style="{{a.side}}">{{a.n}}</span></span
+                        ></x-for
+                      >
+                      <x-for each="{{p4}}" as="a"
+                        ><span class="pl amenities-part-7" style="left: {{a.x}}; top: {{a.y}}; width: {{g4.s}}; z-index: {{g4.z}}; opacity: {{g4.o}}"
+                          ><span class="amenities-part-3" style="opacity: {{g4.io}}"
+                            ><svg
+                              class="block"
+                              aria-hidden="true"
+                              width="100%"
+                              viewBox="0 0 22 22"
+                              fill="none"
+                              stroke="#140b2a"
+                              stroke-width="2"
+                              stroke-linecap="round"
+                              stroke-linejoin="round"
+                            >
+                              <path d="M3 18V5M3 14h16v4M19 14v-2a3 3 0 0 0-3-3H9v5M6 11.500h.010"></path></svg></span
+                          ><span class="nm" style="{{a.side}}">{{a.n}}</span></span
+                        ></x-for
+                      >
+                      <x-for each="{{p5}}" as="a"
+                        ><span class="pl amenities-part-8" style="left: {{a.x}}; top: {{a.y}}; width: {{g5.s}}; z-index: {{g5.z}}; opacity: {{g5.o}}"
+                          ><span class="amenities-part-3" style="opacity: {{g5.io}}"
+                            ><svg
+                              class="block"
+                              aria-hidden="true"
+                              width="100%"
+                              viewBox="0 0 22 22"
+                              fill="none"
+                              stroke="#140b2a"
+                              stroke-width="2"
+                              stroke-linecap="round"
+                              stroke-linejoin="round"
+                            >
+                              <path d="M3 7h16v11H3zM8 7V4h6v3M3 12h16"></path></svg></span
+                          ><span class="nm" style="{{a.side}}">{{a.n}}</span></span
+                        ></x-for
+                      >
+                      <x-for each="{{p6}}" as="a"
+                        ><span class="pl amenities-part-9" style="left: {{a.x}}; top: {{a.y}}; width: {{g6.s}}; z-index: {{g6.z}}; opacity: {{g6.o}}"
+                          ><span class="amenities-part-3" style="opacity: {{g6.io}}"
+                            ><svg
+                              class="block"
+                              aria-hidden="true"
+                              width="100%"
+                              viewBox="0 0 22 22"
+                              fill="none"
+                              stroke="#140b2a"
+                              stroke-width="2"
+                              stroke-linecap="round"
+                              stroke-linejoin="round"
+                            >
+                              <path d="M3 10.500L11 3.500l8 7V19h-5.500v-5h-5v5H3z"></path></svg></span
+                          ><span class="nm" style="{{a.side}}">{{a.n}}</span></span
+                        ></x-for
+                      >
+                      <x-for each="{{p7}}" as="a"
+                        ><span class="pl amenities-part-10" style="left: {{a.x}}; top: {{a.y}}; width: {{g7.s}}; z-index: {{g7.z}}; opacity: {{g7.o}}"
+                          ><span class="amenities-part-3" style="opacity: {{g7.io}}"
+                            ><svg
+                              class="block"
+                              aria-hidden="true"
+                              width="100%"
+                              viewBox="0 0 22 22"
+                              fill="none"
+                              stroke="#140b2a"
+                              stroke-width="2"
+                              stroke-linecap="round"
+                              stroke-linejoin="round"
+                            >
+                              <path d="M11 19v-6M11 13a5 5 0 0 0 4-8 4.500 4.500 0 0 0-8 0 5 5 0 0 0 4 8zM6 19h10"></path></svg></span
+                          ><span class="nm" style="{{a.side}}">{{a.n}}</span></span
+                        ></x-for
+                      >
+                      <x-for each="{{p8}}" as="a"
+                        ><span class="pl amenities-part-11" style="left: {{a.x}}; top: {{a.y}}; width: {{g8.s}}; z-index: {{g8.z}}; opacity: {{g8.o}}"
+                          ><span class="amenities-part-3" style="opacity: {{g8.io}}"
+                            ><svg
+                              class="block"
+                              aria-hidden="true"
+                              width="100%"
+                              viewBox="0 0 22 22"
+                              fill="none"
+                              stroke="#140b2a"
+                              stroke-width="2"
+                              stroke-linecap="round"
+                              stroke-linejoin="round"
+                            >
+                              <path d="M1.500 8.500L11 4l9.500 4.500L11 13zM5.500 11v4.500c2.500 2.500 8.500 2.500 11 0V11M20.500 8.500v6"></path></svg></span
+                          ><span class="nm" style="{{a.side}}">{{a.n}}</span></span
+                        ></x-for
+                      >
+                      <x-for each="{{near}}" as="m"
+                        ><button class="nb amenities-button-2" on:click="{{m.go}}" aria-label="Show {{m.n}}" style="left: {{m.x}}; top: {{m.y}}">
+                          <svg aria-hidden="true" width="13" height="15" viewBox="0 0 18 20">
+                            <path d="M10.500 1 L2.500 11.500 h5 L6.500 19 L15.500 7.800 h-5.500 z" fill="#ffffff"></path></svg
+                          >{{m.n}}
+                        </button></x-for
+                      >
+                      <span class="amenities-part-12"
+                        ><span class="amenities-part-13"
+                          ><svg aria-hidden="true" width="18" height="20" viewBox="0 0 18 20">
+                            <path d="M10.500 1 L2.500 11.500 h5 L6.500 19 L15.500 7.800 h-5.500 z" fill="#5b2fb8"></path></svg></span
+                        ><span class="amenities-part-14"></span><b class="amenities-label">{{site.n}}</b></span
+                      >
+                    </div>
+                    <div class="amenities-box-4">
+                      <div class="amenities-box-5">
+                        <p class="amenities-text-2">{{site.n}}</p>
+                        <p class="amenities-text-3">{{site.a}}</p>
+                        <p class="amenities-text-4">
+                          <b class="amenities-label-2">{{site.tot}}</b> places within 500 m, <b class="amenities-label-2">{{site.ch}}</b> chargers
+                        </p>
+                      </div>
+                      <div class="amenities-box-6" role="group" aria-label="Amenity category">
+                        <button class="row amenities-button-3" on:click="{{gA.go}}" aria-pressed="{{gA.on}}" style="background: {{gA.bg}}">
+                          <span class="amenities-part-15" aria-hidden="true"
+                            ><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20">
+                              <circle cx="4" cy="4" r="2.300" fill="#a56900"></circle>
+                              <circle cx="10" cy="4" r="2.300" fill="#d6b208"></circle>
+                              <circle cx="16" cy="4" r="2.300" fill="#db8fb0"></circle>
+                              <circle cx="4" cy="10" r="2.300" fill="#db099e"></circle>
+                              <circle cx="10" cy="10" r="2.300" fill="#3270e8"></circle>
+                              <circle cx="16" cy="10" r="2.300" fill="#01c2ff"></circle>
+                              <circle cx="4" cy="16" r="2.300" fill="#f5f4ff"></circle>
+                              <circle cx="10" cy="16" r="2.300" fill="#00f1a7"></circle>
+                              <circle cx="16" cy="16" r="2.300" fill="#ffff0f"></circle></svg></span
+                          ><span class="amenities-part-16">All nine categories</span><span class="right">{{site.tot}}</span></button
+                        ><button class="row amenities-button-3" on:click="{{g0.go}}" aria-pressed="{{g0.on}}" style="background: {{g0.bg}}">
+                          <span class="amenities-part-17" aria-hidden="true"
+                            ><svg
+                              class="block"
+                              aria-hidden="true"
+                              width="16"
+                              viewBox="0 0 22 22"
+                              fill="none"
+                              stroke="#140b2a"
+                              stroke-width="2"
+                              stroke-linecap="round"
+                              stroke-linejoin="round"
+                            >
+                              <path d="M4 8h11v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM15 9h1.500a2.500 2.500 0 0 1 0 5H15M8 2v3M11.500 2v3"></path></svg></span
+                          ><span>Cafe</span><span class="meter" aria-hidden="true"><span class="amenities-part-18" style="width: {{g0.w}}"></span></span
+                          ><span class="right">{{g0.n}}</span></button
+                        ><button class="row amenities-button-3" on:click="{{g1.go}}" aria-pressed="{{g1.on}}" style="background: {{g1.bg}}">
+                          <span class="amenities-part-19" aria-hidden="true"
+                            ><svg
+                              class="block"
+                              aria-hidden="true"
+                              width="16"
+                              viewBox="0 0 22 22"
+                              fill="none"
+                              stroke="#140b2a"
+                              stroke-width="2"
+                              stroke-linecap="round"
+                              stroke-linejoin="round"
+                            >
+                              <path
+                                d="M6 2.500v5a2.200 2.200 0 0 0 4.400 0v-5M8.200 10v9.500M15.500 2.500c-2 1.500-2.700 4-2.700 7.500h2.700M15.500 2.500v17"
+                              ></path></svg></span
+                          ><span>Dining</span><span class="meter" aria-hidden="true"><span class="amenities-part-20" style="width: {{g1.w}}"></span></span
+                          ><span class="right">{{g1.n}}</span></button
+                        ><button class="row amenities-button-3" on:click="{{g2.go}}" aria-pressed="{{g2.on}}" style="background: {{g2.bg}}">
+                          <span class="amenities-part-21" aria-hidden="true"
+                            ><svg
+                              class="block"
+                              aria-hidden="true"
+                              width="16"
+                              viewBox="0 0 22 22"
+                              fill="none"
+                              stroke="#140b2a"
+                              stroke-width="2"
+                              stroke-linecap="round"
+                              stroke-linejoin="round"
+                            >
+                              <path d="M4 7h14l-1 12H5zM8 9V6a3 3 0 0 1 6 0v3"></path></svg></span
+                          ><span>Shopping</span><span class="meter" aria-hidden="true"><span class="amenities-part-22" style="width: {{g2.w}}"></span></span
+                          ><span class="right">{{g2.n}}</span></button
+                        ><button class="row amenities-button-3" on:click="{{g3.go}}" aria-pressed="{{g3.on}}" style="background: {{g3.bg}}">
+                          <span class="amenities-part-23" aria-hidden="true"
+                            ><svg
+                              class="block"
+                              aria-hidden="true"
+                              width="16"
+                              viewBox="0 0 22 22"
+                              fill="none"
+                              stroke="#140b2a"
+                              stroke-width="2"
+                              stroke-linecap="round"
+                              stroke-linejoin="round"
+                            >
+                              <path d="M2.500 9h17l-2 10h-13zM7.500 9l3-6M14.500 9l-3-6M9 12.500v3M13 12.500v3"></path></svg></span
+                          ><span>Convenience</span><span class="meter" aria-hidden="true"><span class="amenities-part-24" style="width: {{g3.w}}"></span></span
+                          ><span class="right">{{g3.n}}</span></button
+                        ><button class="row amenities-button-3" on:click="{{g4.go}}" aria-pressed="{{g4.on}}" style="background: {{g4.bg}}">
+                          <span class="amenities-part-25" aria-hidden="true"
+                            ><svg
+                              class="block"
+                              aria-hidden="true"
+                              width="16"
+                              viewBox="0 0 22 22"
+                              fill="none"
+                              stroke="#140b2a"
+                              stroke-width="2"
+                              stroke-linecap="round"
+                              stroke-linejoin="round"
+                            >
+                              <path d="M3 18V5M3 14h16v4M19 14v-2a3 3 0 0 0-3-3H9v5M6 11.500h.010"></path></svg></span
+                          ><span>Accommodation</span><span class="meter" aria-hidden="true"><span class="amenities-part-26" style="width: {{g4.w}}"></span></span
+                          ><span class="right">{{g4.n}}</span></button
+                        ><button class="row amenities-button-3" on:click="{{g5.go}}" aria-pressed="{{g5.on}}" style="background: {{g5.bg}}">
+                          <span class="amenities-part-27" aria-hidden="true"
+                            ><svg
+                              class="block"
+                              aria-hidden="true"
+                              width="16"
+                              viewBox="0 0 22 22"
+                              fill="none"
+                              stroke="#140b2a"
+                              stroke-width="2"
+                              stroke-linecap="round"
+                              stroke-linejoin="round"
+                            >
+                              <path d="M3 7h16v11H3zM8 7V4h6v3M3 12h16"></path></svg></span
+                          ><span>Business and work</span><span class="meter" aria-hidden="true"><span class="amenities-part-28" style="width: {{g5.w}}"></span></span
+                          ><span class="right">{{g5.n}}</span></button
+                        ><button class="row amenities-button-3" on:click="{{g6.go}}" aria-pressed="{{g6.on}}" style="background: {{g6.bg}}">
+                          <span class="amenities-part-29" aria-hidden="true"
+                            ><svg
+                              class="block"
+                              aria-hidden="true"
+                              width="16"
+                              viewBox="0 0 22 22"
+                              fill="none"
+                              stroke="#140b2a"
+                              stroke-width="2"
+                              stroke-linecap="round"
+                              stroke-linejoin="round"
+                            >
+                              <path d="M3 10.500L11 3.500l8 7V19h-5.500v-5h-5v5H3z"></path></svg></span
+                          ><span>Residential</span><span class="meter" aria-hidden="true"><span class="amenities-part-30" style="width: {{g6.w}}"></span></span
+                          ><span class="right">{{g6.n}}</span></button
+                        ><button class="row amenities-button-3" on:click="{{g7.go}}" aria-pressed="{{g7.on}}" style="background: {{g7.bg}}">
+                          <span class="amenities-part-31" aria-hidden="true"
+                            ><svg
+                              class="block"
+                              aria-hidden="true"
+                              width="16"
+                              viewBox="0 0 22 22"
+                              fill="none"
+                              stroke="#140b2a"
+                              stroke-width="2"
+                              stroke-linecap="round"
+                              stroke-linejoin="round"
+                            >
+                              <path d="M11 19v-6M11 13a5 5 0 0 0 4-8 4.500 4.500 0 0 0-8 0 5 5 0 0 0 4 8zM6 19h10"></path></svg></span
+                          ><span>Culture and park</span><span class="meter" aria-hidden="true"><span class="amenities-part-32" style="width: {{g7.w}}"></span></span
+                          ><span class="right">{{g7.n}}</span></button
+                        ><button class="row amenities-button-3" on:click="{{g8.go}}" aria-pressed="{{g8.on}}" style="background: {{g8.bg}}">
+                          <span class="amenities-part-33" aria-hidden="true"
+                            ><svg
+                              class="block"
+                              aria-hidden="true"
+                              width="16"
+                              viewBox="0 0 22 22"
+                              fill="none"
+                              stroke="#140b2a"
+                              stroke-width="2"
+                              stroke-linecap="round"
+                              stroke-linejoin="round"
+                            >
+                              <path d="M1.500 8.500L11 4l9.500 4.500L11 13zM5.500 11v4.500c2.500 2.500 8.500 2.500 11 0V11M20.500 8.500v6"></path></svg></span
+                          ><span>School</span><span class="meter" aria-hidden="true"><span class="amenities-part-34" style="width: {{g8.w}}"></span></span
+                          ><span class="right">{{g8.n}}</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                  <p class="amenities-text-5">
+                    Counts come from the study dataset of 503 places. Dots are OpenStreetMap places sorted into the same nine categories, so the two do not match one to
+                    one. Map data © OpenStreetMap contributors
+                  </p>
+                </section>
+                <section class="stack" id="d2">
+                  <div class="drivers-box">
+                    <div class="drivers-box-2">
+                      <h3 class="section-title">Home ZIP codes of the drivers</h3>
+                      <p class="drivers-text">
+                        Each dot is one of 19,846 drivers from 874 ZIP codes. Dots are half transparent, so the map glows where many drivers overlap. Nine in ten live
+                        within 50 km of the chargers.
+                      </p>
+                    </div>
+                    <div class="button-row" role="group" aria-label="Map extent">
+                      <x-for each="{{zv}}" as="m"
+                        ><button class="drivers-button" on:click="{{m.go}}" aria-pressed="{{m.on}}" style="background: {{m.bg}}; color: {{m.fg}}">{{m.n}}</button></x-for
+                      >
+                    </div>
+                  </div>
+                  <div class="drivers-box-3" on:pointermove="{{zmove}}" on:click="{{zmove}}" on:pointerleave="{{zout2}}">
+                    <img class="amenities-image" src="{{zimg}}" alt="{{zalt}}" draggable="false" />
+                    <canvas class="map-image" id="zipmap" role="img" aria-label="One dot for each driver at the home ZIP code"></canvas>
+                    <x-for each="{{zcity}}" as="m"><span class="zl drivers-part" style="left: {{m.x}}; top: {{m.y}}; transform: {{m.t}}">{{m.n}}</span></x-for>
+                    <x-for each="{{zring}}" as="m"><span class="zl drivers-part-2" style="left: {{m.x}}; top: {{m.y}}">{{m.n}}</span></x-for>
+                    <span class="zpin drivers-part-3" style="left: {{zpx}}; top: {{zpy}}"
+                      ><span class="amenities-part-13"
+                        ><svg aria-hidden="true" width="18" height="20" viewBox="0 0 18 20">
+                          <path d="M10.500 1 L2.500 11.500 h5 L6.500 19 L15.500 7.800 h-5.500 z" fill="#5b2fb8"></path></svg></span
+                      ><span class="drivers-part-4"></span
+                    ></span>
+                    <x-if test="{{ztip}}"
+                      ><span class="drivers-part-5" role="status" style="left: {{zt.x}}; top: {{zt.y}}"><b>{{zt.d}}</b><br />ZIP code {{zt.z}}</span></x-if
+                    >
+                    <span class="zl drivers-part-6"><span>Few drivers</span><span class="drivers-part-7" aria-hidden="true"></span><span>Many</span></span>
+                  </div>
+                  <div class="drivers-box-4" role="group" aria-label="Distance from the chargers">
+                    <x-for each="{{zband}}" as="m"
+                      ><button class="drivers-button-2" on:click="{{m.go}}" aria-pressed="{{m.on}}" style="border: 2px solid {{m.bd}}; background: {{m.bg}}">
+                        <span class="drivers-part-8">{{m.n}}</span><span class="drivers-part-9">{{m.p}}</span><span class="drivers-part-10">{{m.d}}<br />{{m.z}}</span>
+                      </button></x-for
+                    >
+                  </div>
+                  <p class="drivers-text-2">
+                    Sessions from 2011 to 2019. Each driver is placed at random near the center of the ZIP code used most often, and ZIP codes with fewer than five
+                    drivers are placed only roughly. The 69 drivers without a ZIP code that can be located are not shown. A distant ZIP code can mean a visit or a driver
+                    registered elsewhere, and the data cannot tell which. Map data: U.S. Census Bureau, © OpenStreetMap contributors
+                  </p>
+                </section>
+                <section class="stack" id="d3">
+                  <h3 class="split-title">Time-based split, with no future information in training</h3>
+                  <div class="split-box" role="img" aria-label="Training 181,409 sessions, validation 23,160 and test 23,160">
+                    <div class="split-box-2"></div>
+                    <div class="split-box-3"></div>
+                    <div class="split-box-4"></div>
+                  </div>
+                  <div class="split-box-5">
+                    <p class="plain"><strong>Training</strong> 181,409 sessions, through 2018</p>
+                    <p class="plain"><strong>Validation</strong> 23,160 sessions, first half of 2019</p>
+                    <p class="plain"><strong>Test</strong> 23,160 sessions, second half of 2019</p>
+                  </div>
+                </section>
+              </x-if>
+
+              <x-if test="{{is1}}">
+                <section class="stack" id="f0">
+                  <div>
+                    <h3 class="section-title">123 features in three phases</h3>
+                    <p class="lead">
+                      Each phase adds one kind of information, so the gain of each can be separated. Every feature is known at the moment a recommendation is requested.
+                    </p>
+                  </div>
+                  <div class="features-box">
+                    <button class="features-button" on:click="{{toF1}}">
+                      <span class="strong">Phase 1: Time and distance</span><span class="features-part">10</span><span class="features-part-2">features in total</span
+                      ><span class="features-part-3"><span>Time</span><b>3</b></span
+                      ><span class="features-part-3"><span>Home area</span><b>2</b></span
+                      ><span class="features-part-3"><span>Distance</span><b>5</b></span></button
+                    ><button class="features-button-2" on:click="{{toF2}}">
+                      <span class="strong">Phase 2: + Nearby amenities</span><span class="features-part">107</span><span class="features-part-2">features in total</span
+                      ><span class="features-part-4"><span>Static composition</span><b>+75</b></span
+                      ><span class="features-part-4"><span>Site type</span><b>+3</b></span
+                      ><span class="features-part-4"><span>Open facilities</span><b>+19</b></span></button
+                    ><button class="features-button-3" on:click="{{toF3}}">
+                      <span class="strong">Phase 3: + User context</span><span class="features-part">123</span><span class="features-part-2">features in total</span
+                      ><span class="features-part-4"><span>User embedding</span><b>+16</b></span>
+                    </button>
+                  </div>
+                </section>
+                <section class="stack" id="f1">
+                  <div>
+                    <h3 class="section-title">Phase 1: 10 features on time and distance</h3>
+                    <p class="lead">
+                      Charger coordinates and home ZIP codes are not used directly. They are turned into relative distance, so that the model learns how driver and
+                      charger relate instead of memorizing locations.
+                    </p>
+                  </div>
+                  <div class="stack-small">
+                    <div class="fg">
+                      <h4>Time <span class="accent">3</span></h4>
+                      <div>
+                        <div class="fr two"><code class="feature-name">start_hour</code><span>Hour the charging started, 0 to 23</span></div>
+                        <div class="fr two"><code class="feature-name">start_dow</code><span>Day of the week</span></div>
+                        <div class="fr two"><code class="feature-name">is_weekend</code><span>Weekend or not</span></div>
+                      </div>
+                    </div>
+                    <div class="fg">
+                      <h4>Home area <span class="accent">2</span></h4>
+                      <div>
+                        <div class="fr two"><code class="feature-name">is_local_area</code><span>Driver ZIP code starts with 943, the Palo Alto area</span></div>
+                        <div class="fr two"><code class="feature-name">is_home_neighborhood</code><span>Driver ZIP code equals the charger ZIP code</span></div>
+                      </div>
+                    </div>
+                    <div class="fg">
+                      <h4>Distance <span class="accent">5</span></h4>
+                      <div>
+                        <div class="fr two"><code class="feature-name">dist_km</code><span>Distance from the driver ZIP code to the charger, in km</span></div>
+                        <div class="fr two"><code class="feature-name">log_dist</code><span>Log of the distance, to soften very distant sessions</span></div>
+                        <div class="fr two"><code class="feature-name">dist_rank</code><span>Closeness rank of the charger among the 33</span></div>
+                        <div class="fr two"><code class="feature-name">is_nearest</code><span>Nearest charger or not</span></div>
+                        <div class="fr two"><code class="feature-name">zip_geo_missing</code><span>Driver ZIP code could not be located</span></div>
+                      </div>
+                    </div>
+                  </div>
+                </section>
+                <section class="stack" id="f2">
+                  <div>
+                    <h3 class="section-title">Phase 2: 97 features on nearby amenities</h3>
+                    <p class="lead">All of them describe the place, not the charger. Chargers at the same site share the same values.</p>
+                  </div>
+                  <div class="places-box">
+                    <h4 class="sub-title">Static composition <span class="accent">75</span></h4>
+                    <p class="places-text">
+                      Eight measures for each of the nine categories give 72 features. Three more summarize the whole site. Select a category to see its eight features,
+                      with the values at <b>{{site.n}}</b>.
+                    </p>
+                    <div class="places-box-2" role="group" aria-label="Category">
+                      <x-for each="{{fcat}}" as="m"
+                        ><button
+                          class="places-button"
+                          on:click="{{m.go}}"
+                          aria-pressed="{{m.on}}"
+                          style="border: 2px solid {{m.bd}}; background: {{m.bg}}; color: {{m.fg}}"
+                        >
+                          {{m.n}}
+                        </button></x-for
+                      >
+                    </div>
+                    <div class="ft places-box-3">
+                      <span>Feature</span><span class="c2">Computation</span><span class="c3">Meaning</span><span class="right">Value</span>
+                    </div>
+                    <x-for each="{{fm}}" as="m"
+                      ><div class="ft">
+                        <code class="feature-name">{{m.c}}</code><span class="c2">{{m.f}}</span><span class="c3">{{m.m}}</span><b class="right">{{m.v}}</b>
+                      </div></x-for
+                    >
+                    <div class="ft places-box-4">
+                      <code class="feature-name">poi_total</code><span class="c2">Number of all places within 500 m</span><span class="c3">Size of the surroundings</span
+                      ><b class="right">{{site.tot}}</b>
+                    </div>
+                    <div class="ft">
+                      <code class="feature-name">pc1</code><span class="c2">First principal component of the nine counts</span
+                      ><span class="c3">Overall scale of the commercial area</span><b class="right">{{site.pc1}}</b>
+                    </div>
+                    <div class="ft">
+                      <code class="feature-name">pc2</code><span class="c2">Second principal component of the nine counts</span
+                      ><span class="c3">Residential area (+) or parks and public facilities (−)</span><b class="right">{{site.pc2}}</b>
+                    </div>
+                  </div>
+                  <div class="stack-small">
+                    <div class="fg">
+                      <h4>Site type <span class="accent">3</span></h4>
+                      <div>
+                        <p>One flag for each type of commercial area.</p>
+                        <div class="fr two"><code class="feature-name">st_downtown</code><span>Bryant, Hamilton, High, Webster</span></div>
+                        <div class="fr two"><code class="feature-name">st_neighborhood</code><span>Cambridge, Ted Thompson</span></div>
+                        <div class="fr two"><code class="feature-name">st_public</code><span>Rinconada, Mitchell Park</span></div>
+                      </div>
+                    </div>
+                    <div class="fg">
+                      <h4>Open facilities at arrival <span class="accent">19</span></h4>
+                      <div>
+                        <p>Read from opening hours by site, day and hour, so the values change from session to session.</p>
+                        <div class="fr two"><code class="feature-name">{category}_open</code><span>Number open in each of the nine categories</span></div>
+                        <div class="fr two"><code class="feature-name">open_total</code><span>Number of all facilities open</span></div>
+                        <div class="fr two"><code class="feature-name">{category}_open_share</code><span>Share of each category among open facilities</span></div>
+                      </div>
+                    </div>
+                  </div>
+                </section>
+                <section class="stack" id="f3">
+                  <div>
+                    <h3 class="section-title">Phase 3: 16 features on the user</h3>
+                    <p class="lead">
+                      Past charging habits are first summarized in 23 profile variables, using the training period only. Principal component analysis then compresses them
+                      into 16 axes, U0 to U15, which keep 97.97% of the variance.
+                    </p>
+                  </div>
+                  <h4 class="sub-title">Step 1: 23 profile variables</h4>
+                  <div class="stack-small">
+                    <div class="fg">
+                      <h4>Stay and charging <span class="accent">6</span></h4>
+                      <div>
+                        <div class="fr two"><code class="feature-name">stay_mean</code><span>Mean dwell time</span></div>
+                        <div class="fr two"><code class="feature-name">stay_std</code><span>Standard deviation of dwell time</span></div>
+                        <div class="fr two"><code class="feature-name">charge_mean</code><span>Mean charging time</span></div>
+                        <div class="fr two"><code class="feature-name">idle_mean</code><span>Mean idle time after charging ends</span></div>
+                        <div class="fr two"><code class="feature-name">idle_r</code><span>Share of idle time within dwell time</span></div>
+                        <div class="fr two"><code class="feature-name">energy_mean</code><span>Mean charging energy, in kWh</span></div>
+                      </div>
+                    </div>
+                    <div class="fg">
+                      <h4>Time of use <span class="accent">3</span></h4>
+                      <div>
+                        <div class="fr two"><code class="feature-name">hour_mean</code><span>Mean start hour</span></div>
+                        <div class="fr two"><code class="feature-name">hour_std</code><span>Standard deviation of the start hour</span></div>
+                        <div class="fr two"><code class="feature-name">weekend_r</code><span>Share of weekend sessions</span></div>
+                      </div>
+                    </div>
+                    <div class="fg">
+                      <h4>Range of use <span class="accent">3</span></h4>
+                      <div>
+                        <div class="fr two"><code class="feature-name">n_sessions</code><span>Number of training sessions</span></div>
+                        <div class="fr two"><code class="feature-name">n_chargers</code><span>Number of different chargers used</span></div>
+                        <div class="fr two"><code class="feature-name">n_sites</code><span>Number of different sites used</span></div>
+                      </div>
+                    </div>
+                    <div class="fg">
+                      <h4>Home <span class="accent">2</span></h4>
+                      <div>
+                        <div class="fr two"><code class="feature-name">home_r</code><span>Share of sessions in the home ZIP code</span></div>
+                        <div class="fr two"><code class="feature-name">local_r</code><span>Share of sessions as a Palo Alto area resident</span></div>
+                      </div>
+                    </div>
+                    <div class="fg">
+                      <h4>Amenity history <span class="accent">9</span></h4>
+                      <div>
+                        <p>Mean share of each category among the facilities open nearby while the user charged</p>
+                        <div class="ex">
+                          <code class="feature-name">exp_Dining</code><code class="feature-name">exp_Cafe</code><code class="feature-name">exp_Shopping</code
+                          ><code class="feature-name">exp_Business_Work</code><code class="feature-name">exp_Accommodation</code
+                          ><code class="feature-name">exp_Residential</code><code class="feature-name">exp_Convenience</code
+                          ><code class="feature-name">exp_Culture_Park</code><code class="feature-name">exp_School</code>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <h4 class="users-title">Step 2: 16 axes</h4>
+                  <div class="ue">
+                    <div class="ul">
+                      <p>
+                        <svg
+                          class="icon"
+                          viewBox="0 0 24 24"
+                          width="22"
+                          height="22"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="2"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          aria-hidden="true"
+                        >
+                          <path
+                            d="M9 11.500V5.200a1.700 1.700 0 0 1 3.400 0v5M12.400 10.500a1.600 1.600 0 0 1 3.200 0v1M15.600 11.500a1.600 1.600 0 0 1 3.200 0V15a6 6 0 0 1-6 6h-.8a6 6 0 0 1-4.600-2.200L4.300 15a1.600 1.600 0 0 1 2.400-2.100L9 15"
+                          ></path></svg
+                        ><span>Select an axis to meet the drivers at its two ends</span>
+                      </p>
+                      <div role="group" aria-label="User embedding axis">
+                        <x-for each="{{axes}}" as="m"
+                          ><button class="ua" on:click="{{m.go}}" aria-pressed="{{m.on}}">
+                            <b>{{m.n}}</b><span class="uk">{{m.k}}</span><span aria-hidden="true" class="ub"><span style="width: {{m.w}}"></span></span
+                            ><span class="uv">{{m.v}}</span>
+                          </button></x-for
+                        >
+                      </div>
+                      <p class="un">Bar and percentage: share of variance explained</p>
+                    </div>
+                    <div class="ur">
+                      <div class="users-box">
+                        <p class="users-text"><span class="accent">{{ax.n}}</span> {{ax.k}}</p>
+                        <button class="nx" on:click="{{ax.prev}}" aria-label="Previous axis">
+                          <svg
+                            class="icon"
+                            viewBox="0 0 24 24"
+                            width="20"
+                            height="20"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            aria-hidden="true"
+                          >
+                            <path d="M15 5l-7 7l7 7"></path>
+                          </svg></button
+                        ><button class="nx" on:click="{{ax.next}}" aria-label="Next axis">
+                          <svg
+                            class="icon"
+                            viewBox="0 0 24 24"
+                            width="20"
+                            height="20"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            aria-hidden="true"
+                          >
+                            <path d="M9 5l7 7l-7 7"></path>
+                          </svg>
+                        </button>
+                      </div>
+                      <p class="uu">{{ax.r}}</p>
+                      <div class="es">
+                        <div class="en">
+                          <span class="ei"
+                            ><svg
+                              class="icon"
+                              viewBox="0 0 24 24"
+                              width="26"
+                              height="26"
+                              fill="none"
+                              stroke="currentColor"
+                              stroke-width="2"
+                              stroke-linecap="round"
+                              stroke-linejoin="round"
+                              aria-hidden="true"
+                            >
+                              <path d="{{ax.lo.i}}"></path></svg></span
+                          ><span class="u">{{ax.lo.s}}</span><b>{{ax.lo.t}}</b
+                          ><span class="em"><span>{{ax.m1}}</span><b>{{ax.lo.a}}</b><span>{{ax.m2}}</span><b>{{ax.lo.b}}</b></span>
+                        </div>
+                        <div class="en">
+                          <span class="ei"
+                            ><svg
+                              class="icon"
+                              viewBox="0 0 24 24"
+                              width="26"
+                              height="26"
+                              fill="none"
+                              stroke="currentColor"
+                              stroke-width="2"
+                              stroke-linecap="round"
+                              stroke-linejoin="round"
+                              aria-hidden="true"
+                            >
+                              <path d="{{ax.hi.i}}"></path></svg></span
+                          ><span class="u">{{ax.hi.s}}</span><b>{{ax.hi.t}}</b
+                          ><span class="em"><span>{{ax.m1}}</span><b>{{ax.hi.a}}</b><span>{{ax.m2}}</span><b>{{ax.hi.b}}</b></span>
+                        </div>
+                      </div>
+                      <div>
+                        <p class="uh">Where the drivers are on {{ax.n}}</p>
+                        <div class="hi">
+                          <div class="hb" aria-hidden="true">
+                            <x-for each="{{ax.h}}" as="m"><span style="height: {{m.h}}; background: {{m.c}}"></span></x-for>
+                          </div>
+                          <span class="hm users-part" style="left: {{ax.pa}}"><b class="users-label">A</b></span
+                          ><span class="hm users-part-2" style="left: {{ax.pd}}"><b class="users-label-2">D</b></span>
+                        </div>
+                        <p class="hx"><span>Low {{ax.n}}</span><span>High {{ax.n}}</span></p>
+                      </div>
+                      <div>
+                        <p class="uh">Variables that build {{ax.n}}</p>
+                        <x-for each="{{ax.l}}" as="m"
+                          ><div class="lo">
+                            <code class="feature-name">{{m.c}}</code
+                            ><span class="users-part-3" aria-hidden="true"
+                              ><span class="users-part-4"></span><span class="users-part-5" style="left: {{m.x}}; width: {{m.w}}; background: {{m.k}}"></span></span
+                            ><b>{{m.v}}</b>
+                          </div></x-for
+                        >
+                      </div>
+                    </div>
+                  </div>
+                  <p class="note">
+                    The figures in the two boxes are means of the 10% of drivers at each end, shown as dark bars below them. A and D are the two drivers from the
+                    Interpretation tab. Variables to the right raise the value of the axis, variables to the left lower it.
+                  </p>
+                  <p class="users-text-2">A new user has no training record, so all 16 values are set to 0, which is the position of the average user.</p>
+                </section>
+              </x-if>
+
+              <x-if test="{{is2}}">
+                <section class="stack" id="m0">
+                  <div>
+                    <h3 class="section-title">One baseline and six recommenders</h3>
+                    <p class="lead-72">The lineup changes one element at a time. If models built on different principles agree, the effect lies in the data.</p>
+                  </div>
+                  <div class="models-box">
+                    <table class="t models-table">
+                      <thead>
+                        <tr>
+                          <th class="models-head" scope="col">Model</th>
+                          <th class="models-head-2" scope="col">Learning</th>
+                          <th class="models-head-3" scope="col">Information used</th>
+                          <th class="models-head-4" scope="col">Trained at</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr>
+                          <th class="cell" scope="row">MostPopular</th>
+                          <td class="cell">Fixed ranking</td>
+                          <td class="cell">Overall popularity</td>
+                          <td class="cell-last">Baseline</td>
+                        </tr>
+                        <tr>
+                          <th class="cell" scope="row">XGBoost</th>
+                          <td class="cell">Pointwise</td>
+                          <td class="cell">Features</td>
+                          <td class="cell-last">Every phase</td>
+                        </tr>
+                        <tr>
+                          <th class="cell" scope="row">MLP</th>
+                          <td class="cell">Pointwise</td>
+                          <td class="cell">Features</td>
+                          <td class="cell-last">Every phase</td>
+                        </tr>
+                        <tr>
+                          <th class="cell" scope="row">MLP-Softmax</th>
+                          <td class="cell">Listwise</td>
+                          <td class="cell">Features</td>
+                          <td class="cell-last">Phase 3</td>
+                        </tr>
+                        <tr>
+                          <th class="cell" scope="row">GraphSAGE</th>
+                          <td class="cell">Listwise</td>
+                          <td class="cell">Features and usage graph</td>
+                          <td class="cell-last">Every phase</td>
+                        </tr>
+                        <tr>
+                          <th class="cell" scope="row">GATv2</th>
+                          <td class="cell">Listwise</td>
+                          <td class="cell">Features and usage graph</td>
+                          <td class="cell-last">Phase 3</td>
+                        </tr>
+                        <tr>
+                          <th class="cell" scope="row">LightGCN</th>
+                          <td class="cell">Listwise</td>
+                          <td class="cell">Usage graph only</td>
+                          <td class="cell-last">Phase 3</td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+                <section class="stack" id="m1">
+                  <div>
+                    <h3 class="section-title">Training and evaluation</h3>
+                    <p class="lead">The models differ in how they learn, but all of them are evaluated in the same way: every test session ranks all 33 chargers.</p>
+                  </div>
+                  <div class="training-box">
+                    <div class="training-box-2">
+                      <h4 class="sub-title">Pointwise</h4>
+                      <p class="training-text">XGBoost, MLP</p>
+                      <p class="plain">
+                        Each pair of session and charger is scored on its own. In training, the charger that was used is paired with four others drawn at random.
+                      </p>
+                    </div>
+                    <div class="training-box-2">
+                      <h4 class="sub-title">Listwise</h4>
+                      <p class="training-text">MLP-Softmax, GraphSAGE, GATv2, LightGCN</p>
+                      <p class="plain">All 33 chargers of a session are scored together, and the probability of the charger that was used is raised.</p>
+                    </div>
+                    <div class="training-box-2">
+                      <h4 class="sub-title">Recall@5</h4>
+                      <p class="training-text">Primary metric</p>
+                      <p class="plain">Share of test sessions in which the charger that was used appears in the top five. A random ranking scores 0.1515.</p>
+                    </div>
+                  </div>
+                </section>
+              </x-if>
+
+              <x-if test="{{is3}}">
+                <section class="stack" id="r0">
+                  <div>
+                    <h3 class="section-title">RQ1: only nearby amenities give a clear gain</h3>
+                    <p class="lead">
+                      One information layer is added at a time. The charger identifier adds almost nothing, and charging power slightly lowers the result.
+                    </p>
+                  </div>
+                  <div class="rq1-box">
+                    <x-for each="{{divs}}" as="b"
+                      ><div class="rq1-box-2">
+                        <span class="rq1-part">{{b.t}}</span
+                        ><span class="rq1-part-2"
+                          ><span class="rq1-part-3" style="left: {{b.l}}; width: {{b.w}}; background: {{b.c}}"></span><span class="rq1-part-4"></span></span
+                        ><span class="rq1-part-5">{{b.v}}</span>
+                      </div></x-for
+                    >
+                    <p class="rq1-text">Change in Recall@5 from the Phase 1 XGBoost baseline of 0.2633</p>
+                  </div>
+                </section>
+                <section class="stack" id="r1">
+                  <div>
+                    <h3 class="section-title">RQ2: the same amenities add more when the user is known</h3>
+                    <p class="lead">The gain comes mainly from matching the amenity history of the user to the candidate site. This design was run with XGBoost.</p>
+                  </div>
+                  <div class="models-box">
+                    <table class="t rq2-table">
+                      <thead>
+                        <tr>
+                          <th class="rq2-head" scope="col">Recall@5, XGBoost</th>
+                          <th class="rq2-head-2" scope="col">Without amenities</th>
+                          <th class="rq2-head-2" scope="col">With amenities</th>
+                          <th class="rq2-head-2" scope="col">Amenity effect</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr>
+                          <th class="rq2-head-3" scope="row">Without user context</th>
+                          <td class="rq2-cell">0.2633</td>
+                          <td class="rq2-cell">0.2810</td>
+                          <td class="rq2-cell-2">+0.0177</td>
+                        </tr>
+                        <tr>
+                          <th class="rq2-head-3" scope="row">With user context</th>
+                          <td class="rq2-cell">0.3992</td>
+                          <td class="rq2-cell">0.4607</td>
+                          <td class="rq2-cell-2">+0.0615</td>
+                        </tr>
+                        <tr>
+                          <th class="rq2-head-4" scope="row">Interaction</th>
+                          <td class="rq2-cell-3"><br /></td>
+                          <td class="rq2-cell-3"><br /></td>
+                          <td class="rq2-cell-4">+0.0438</td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+                <section class="stack" id="r2">
+                  <div>
+                    <h3 class="section-title">RQ3: the gain holds across models, and six end up close together</h3>
+                    <p class="lead-76">
+                      Recall@5 rises from Phase 1 to Phase 3 in the three models trained at every phase. At Phase 3, all six recommenders are between 0.4597 and 0.4737.
+                    </p>
+                  </div>
+                  <div>
+                    <div class="button-row" role="group" aria-label="Metric">
+                      <x-for each="{{pmet}}" as="m"
+                        ><button class="rq3-button" on:click="{{m.go}}" aria-pressed="{{m.on}}" style="border: 2px solid {{m.bd}}; background: {{m.bg}}; color: {{m.fg}}">
+                          {{m.n}}
+                        </button></x-for
+                      >
+                    </div>
+                    <p class="pmd">{{pmd}}</p>
+                  </div>
+                  <div class="pc">
+                    <div class="pr pq">
+                      <span>Model</span><span class="pt"></span><span><i class="rq3-sign"></i>Phase 1</span><span><i class="rq3-sign-2"></i>Phase 2</span
+                      ><span><i class="rq3-sign-3"></i>Phase 3</span>
+                    </div>
+                    <div class="rq3-box">
+                      <div class="po" aria-hidden="true">
+                        <x-for each="{{ptk}}" as="m"><span class="pl1" style="left: {{m.x}}"></span><span class="pk" style="left: {{m.x}}">{{m.t}}</span></x-for
+                        ><span class="pz" style="left: {{pz.x}}"></span><span class="pk rq3-part" style="left: max({{pz.x}}, 40px)">Random {{pz.t}}</span>
+                      </div>
+                      <x-for each="{{pmod}}" as="m"
+                        ><div class="pr" style="border-top: {{m.bt}}">
+                          <b>{{m.n}}</b
+                          ><span class="pt" aria-hidden="true"
+                            ><span class="pn" style="left: {{m.l}}; width: {{m.w}}"></span
+                            ><span class="ps" style="left: {{m.sl}}; width: {{m.sw}}; opacity: {{m.so}}"></span
+                            ><span
+                              class="pd"
+                              style="width: {{m.s1}}; height: {{m.s1}}; left: {{m.x1}}; opacity: {{m.o1}}; background: {{m.c1}}; border-color: {{m.b1}}"
+                            ></span
+                            ><span
+                              class="pd"
+                              style="width: {{m.s2}}; height: {{m.s2}}; left: {{m.x2}}; opacity: {{m.o2}}; background: {{m.c2}}; border-color: {{m.b2}}"
+                            ></span
+                            ><span class="pd" style="left: {{m.x3}}; opacity: {{m.o3}}; background: {{m.c3}}; border-color: {{m.b3}}"></span></span
+                          ><span class="pv">{{m.v1}}</span><span class="pv">{{m.v2}}</span><b class="pv" style="color: {{m.vc}}">{{m.v3}}</b>
+                        </div></x-for
+                      >
+                    </div>
+                  </div>
+                  <p class="rq3-text">
+                    <b>GraphSAGE</b> takes most of its gain from nearby amenities. From Phase 2 to Phase 3 its Recall@5 slips: existing users gain 0.0215, but new users
+                    lose 0.0595.
+                  </p>
+                  <p class="note">
+                    MLP-Softmax, GATv2 and LightGCN are trained at Phase 3 only, and MostPopular has no phases. The four listwise models are means of five runs at Phase
+                    3, with a line for one standard deviation where it is wider than the dot. A ring around a dot is an earlier phase with almost the same value. All
+                    other values, and the two user group changes, are from single runs.
+                  </p>
+                </section>
+              </x-if>
+
+              <x-if test="{{is4}}">
+                <section class="stack" id="i0">
+                  <div>
+                    <h3 class="section-title">RQ4: the gain goes to known drivers and to finding the right site</h3>
+                    <p class="lead-76">For whom does the added information help, and at which step of the choice?</p>
+                  </div>
+                  <div class="rq4-box">
+                    <div class="qc">
+                      <p class="u">For whom</p>
+                      <p class="qk">Drivers with a charging history</p>
+                      <p class="plain">Past sessions tell the model what kind of place suits the driver. A new driver has none.</p>
+                      <div class="rq">
+                        <b class="rq4-label">With a history</b><span class="rb"><span class="rq4-part"></span></span><span class="rv">0.28</span
+                        ><span class="rb"><span class="rq4-part-2"></span></span><b class="rv rq4-label-2">0.63</b>
+                      </div>
+                      <div class="rq">
+                        <b class="muted">New drivers</b><span class="rb"><span class="rq4-part-3"></span></span><span class="rv">0.24</span
+                        ><span class="rb"><span class="rq4-part-4"></span></span><b class="rv muted">0.23</b>
+                      </div>
+                      <p class="u plain">Recall@5</p>
+                    </div>
+                    <div class="qc">
+                      <p class="u">At which step</p>
+                      <p class="qk">Choosing the site</p>
+                      <p class="plain">The model finds the right place more often, not the right charger inside it.</p>
+                      <div class="rq">
+                        <b class="rq4-label">Right site</b><span class="rb"><span class="rq4-part-5"></span></span><span class="rv">0.17</span
+                        ><span class="rb"><span class="rq4-part-6"></span></span><b class="rv rq4-label-2">0.38</b>
+                      </div>
+                      <div class="rq">
+                        <b class="muted">Right charger at that site</b><span class="rb"><span class="rq4-part-7"></span></span><span class="rv">0.35</span
+                        ><span class="rb"><span class="rq4-part-8"></span></span><b class="rv muted">0.31</b>
+                      </div>
+                      <p class="u plain">Share of sessions, first recommendation</p>
+                    </div>
+                  </div>
+                  <p class="rq4-text">
+                    <span class="rq4-part-9"><span class="rq4-part-10"></span>Phase 1</span
+                    ><span class="rq4-part-9"><span class="rq4-part-11"></span><span class="rq4-part-12"></span>Phase 3</span><span>All values from XGBoost</span>
+                  </p>
+                </section>
+                <section class="stack" id="i1">
+                  <div>
+                    <h3 class="section-title">Two drivers, two different signals</h3>
+                    <p class="lead-76">Choose a driver, then follow the phases to see whether the model finds the place the driver really used.</p>
+                  </div>
+                  <div class="dcmp" role="group" aria-label="Driver">
+                    <button class="drv" on:click="{{goA}}" aria-pressed="{{onA}}">
+                      <span class="dh"
+                        ><span class="av"
+                          ><svg class="block" viewBox="0 0 48 48" width="100%" height="100%" aria-hidden="true">
+                            <circle cx="24" cy="18" r="8.5" fill="#ffffff"></circle>
+                            <path d="M8 42c0-9.5 7-14 16-14s16 4.5 16 14z" fill="#ffffff"></path></svg
+                          ><span class="bg"
+                            ><svg class="icon" viewBox="0 0 24 24" width="17" height="17" fill="#4a2596" aria-hidden="true">
+                              <path d="M12 2.5 5.5 11h3L4 17h6.7v4.5h2.6V17H20l-4.500-6h3z"></path></svg></span></span
+                        ><span><span class="dk">Driver A</span><b class="kw">Regular</b></span></span
+                      ><span class="ln">Always the same site, near parks and schools</span
+                      ><span class="rw"
+                        ><span>Sites used</span><b>1 of 8</b
+                        ><span class="dots"
+                          ><span class="on"></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></span></span
+                      ><span class="rw"
+                        ><span>Mean stay</span><b>312 min</b><span class="mt"><span class="cases-part"></span><i class="cases-sign"></i></span></span
+                      ><span class="rw"
+                        ><span>Energy per visit</span><b>29.4 kWh</b><span class="mt"><span class="cases-part-2"></span><i class="cases-sign-2"></i></span></span
+                      ><span class="op">Open nearby while charging</span
+                      ><span class="tiles"
+                        ><span class="tile"
+                          ><svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="#4a2596" aria-hidden="true">
+                            <path d="M12 2.5 5.5 11h3L4 17h6.7v4.5h2.6V17H20l-4.500-6h3z"></path></svg
+                          ><b>43%</b><span>Parks, culture</span></span
+                        ><span class="tile"
+                          ><svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="#4a2596" aria-hidden="true">
+                            <path
+                              d="M12 4 1.500 9.300 12 14.600l8-4v5.900h2V9.300zM5.500 13v4.200c1.800 1.800 4 2.600 6.500 2.600s4.700-.8 6.500-2.600V13L12 16.300z"
+                            ></path></svg
+                          ><b>33%</b><span>Schools</span></span
+                        ></span
+                      >
+                    </button>
+                    <div class="dmap">
+                      <p>Charging habits of 15,359 drivers</p>
+                      <span class="ay">Larger dot, more drivers</span><b class="ay cases-label"><i>U0 +</i> Cafés and dining</b>
+                      <div class="sq">
+                        <svg
+                          class="block"
+                          viewBox="0 0 320 344"
+                          width="100%"
+                          height="100%"
+                          role="img"
+                          aria-label="Drivers placed by two axes of the user embedding: U0, the kind of place, and U2, one site or many. Driver A is near parks and schools at one site. Driver D uses many sites."
+                        >
+                          <path d="M160 4V340M42 85.7H280" stroke="#8d82a3" stroke-width="1.300" fill="none"></path>
+                          <g fill="#9b7fd6">
+                            <x-for each="{{driverDots}}" as="c"><circle cx="{{c.x}}" cy="{{c.y}}" r="{{c.r}}"></circle></x-for>
+                          </g>
+                        </svg>
+                        <b class="ax cases-label-2"><i>U2 +</i><br />One site</b><b class="ax cases-label-3"><i>U2 −</i><br />Many sites</b>
+                        <x-for each="{{dPt}}" as="m"
+                          ><span class="cases-part-3" style="left: {{m.x}}; top: {{m.y}}; z-index: {{m.q}}"
+                            ><span class="cases-part-4" style="width: {{m.d}}; height: {{m.d}}; background: {{m.c}}"
+                              ><svg class="block" viewBox="0 0 48 48" width="100%" height="100%" aria-hidden="true">
+                                <circle cx="24" cy="18" r="8.5" fill="#ffffff"></circle>
+                                <path d="M8 42c0-9.5 7-14 16-14s16 4.5 16 14z" fill="#ffffff"></path></svg></span></span
+                          ><b class="cases-label-4" style="left: {{m.x}}; top: {{m.y}}; transform: {{m.o}}; background: {{m.lb}}; color: {{m.lf}}">{{m.t}}</b></x-for
+                        >
+                      </div>
+                      <b class="ay"><i>U0 −</i> Parks and schools</b>
+                    </div>
+                    <button class="drv" on:click="{{goD}}" aria-pressed="{{onD}}">
+                      <span class="dh"
+                        ><span class="av"
+                          ><svg class="block" viewBox="0 0 48 48" width="100%" height="100%" aria-hidden="true">
+                            <circle cx="24" cy="18" r="8.5" fill="#ffffff"></circle>
+                            <path d="M8 42c0-9.5 7-14 16-14s16 4.5 16 14z" fill="#ffffff"></path></svg
+                          ><span class="bg"
+                            ><svg class="icon" viewBox="0 0 24 24" width="17" height="17" fill="#4a2596" aria-hidden="true">
+                              <path
+                                d="M9 3.500h6a2 2 0 0 1 2 2V7h3a2 2 0 0 1 2 2v3.500H2V9a2 2 0 0 1 2-2h3V5.500a2 2 0 0 1 2-2zM9.200 5.700V7h5.600V5.700zM2 14.300h7.500V16h5v-1.700H22V19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z"
+                              ></path></svg></span></span
+                        ><span><span class="dk">Driver D</span><b class="kw">Explorer</b></span></span
+                      ><span class="ln">Moves between sites in business and dining areas</span
+                      ><span class="rw"
+                        ><span>Sites used</span><b>5 of 8</b
+                        ><span class="dots"
+                          ><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span></span
+                          ><span></span><span></span></span></span
+                      ><span class="rw"
+                        ><span>Mean stay</span><b>129 min</b><span class="mt"><span class="cases-part-5"></span><i class="cases-sign"></i></span></span
+                      ><span class="rw"
+                        ><span>Energy per visit</span><b>6.6 kWh</b><span class="mt"><span class="cases-part-6"></span><i class="cases-sign-2"></i></span></span
+                      ><span class="op">Open nearby while charging</span
+                      ><span class="tiles"
+                        ><span class="tile"
+                          ><svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="#4a2596" aria-hidden="true">
+                            <path
+                              d="M9 3.500h6a2 2 0 0 1 2 2V7h3a2 2 0 0 1 2 2v3.500H2V9a2 2 0 0 1 2-2h3V5.500a2 2 0 0 1 2-2zM9.200 5.700V7h5.600V5.700zM2 14.300h7.500V16h5v-1.700H22V19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z"
+                            ></path></svg
+                          ><b>28%</b><span>Business</span></span
+                        ><span class="tile"
+                          ><svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="#4a2596" aria-hidden="true">
+                            <path
+                              d="M5 2.500h1.700v6H8v-6h1.700v6H11v-6h1.700V10a3.400 3.400 0 0 1-2.600 3.300v8.200H7.600v-8.200A3.400 3.400 0 0 1 5 10zM15 21.500V14h-1.500V7.500c0-3 1.500-5 4.200-5v19z"
+                            ></path></svg
+                          ><b>18%</b><span>Dining</span></span
+                        ><span class="tile"
+                          ><svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="#4a2596" aria-hidden="true">
+                            <path d="M7.500 7.500V7a4.500 4.500 0 0 1 9 0v.5H20l1 14H3l1-14zM9.700 7.500h4.600V7a2.300 2.300 0 0 0-4.600 0z"></path></svg
+                          ><b>15%</b><span>Shopping</span></span
+                        ></span
+                      >
+                    </button>
+                  </div>
+                  <div class="cs">
+                    <div class="cl" role="group" aria-label="Step">
+                      <button class="st gt" on:click="{{gt.go}}" aria-pressed="{{gt.on}}" style="background: {{gt.bg}}; border-color: {{gt.bd}}">
+                        <span class="mk cases-part-7" aria-hidden="true"
+                          ><svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor">
+                            <path d="M5 2.500h2.200v19H5zM8.500 3.500H20l-3.200 4.700L20 13H8.500z"></path></svg></span
+                        ><b>Ground truth</b><b class="v cases-label-5">{{gt.v}}</b><span class="u">Actual charging</span><span class="u r">{{gt.k}}</span>
+                      </button>
+                      <p class="cap">Is the answer in the top five?</p>
+                      <x-for each="{{dS}}" as="m"
+                        ><button class="st" on:click="{{m.go}}" aria-pressed="{{m.on}}" style="background: {{m.bg}}; border-color: {{m.bd}}">
+                          <span class="mk" role="img" aria-label="{{m.h}}" style="background: {{m.c}}; color: {{m.f}}"
+                            ><svg
+                              viewBox="0 0 24 24"
+                              width="15"
+                              height="15"
+                              fill="none"
+                              stroke="currentColor"
+                              stroke-width="3.400"
+                              stroke-linecap="round"
+                              stroke-linejoin="round"
+                              aria-hidden="true"
+                            >
+                              <path d="{{m.i}}"></path></svg></span
+                          ><b>{{m.t}}</b><b class="v">{{m.v}}</b><span class="u">{{m.u}}</span><span class="u r">Recall@5</span
+                          ><span class="br" aria-hidden="true"><span style="width: {{m.w}}; background: {{m.c}}"></span></span></button
+                      ></x-for>
+                    </div>
+                    <div class="cm">
+                      <div class="fitmap">
+                        <img class="cases-image" src="assets/img/city.webp" alt="Map of Palo Alto with the eight charging sites" draggable="false" />
+                        <x-for each="{{dN}}" as="m"
+                          ><span class="cases-part-8" style="left: {{m.x}}; top: {{m.y}}"
+                            ><span class="cases-part-9"></span><b class="zl cases-label-6" style="{{m.s}}; top: {{m.tp}}; opacity: {{m.o}}">{{m.n}}</b></span
+                          ></x-for
+                        >
+                        <x-if test="{{dA}}"><span class="cases-part-10" style="left: {{dAx}}; top: {{dAy}}"></span></x-if>
+                        <x-for each="{{dM}}" as="m"
+                          ><span class="cases-part-11" style="left: {{m.x}}; top: {{m.y}}; width: {{m.d}}; background: {{m.c}}; color: {{m.f}}; font-size: {{m.z}}"
+                            >{{m.n}}</span
+                          ></x-for
+                        >
+                      </div>
+                    </div>
+                  </div>
+                  <div class="res" role="status">
+                    <div class="cases-box">
+                      <span class="mk cases-part-12" aria-hidden="true" style="background: {{dK.b}}; color: {{dK.f}}"
+                        ><svg
+                          viewBox="0 0 24 24"
+                          width="22"
+                          height="22"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="3"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        >
+                          <path d="{{dK.i}}"></path></svg
+                      ></span>
+                      <p class="plain"><span class="u">{{dK.l}}</span><b class="cases-label-7" style="color: {{dK.c}}">{{dK.t}}</b></p>
+                    </div>
+                    <p class="plain"><span class="u">{{dK.sl}}</span><b class="cases-label-8">{{dK.s}}</b></p>
+                    <p class="cases-text">{{dK.p}}</p>
+                  </div>
+                  <p class="note">
+                    The line on each bar marks the median driver, 100 min and 6.2 kWh. The chart between the two drivers places the training-period drivers on U0 and U2
+                    of the user embedding; positions with fewer than five drivers are left out. On the map, the percentages are shares of test sessions, the numbers count
+                    recommended chargers at each site, and the orange ring is the site used in the session shown. Recall@5 covers all test sessions of the driver. Map
+                    data © OpenStreetMap contributors
+                  </p>
+                </section>
+                <section class="stack" id="i2">
+                  <h3 class="split-title">Contribution of each feature group, SHAP on XGBoost Phase 3</h3>
+                  <div>
+                    <div class="shap-box">
+                      <x-for each="{{shap}}" as="b"
+                        ><div class="shap-box-2">
+                          <span class="rq1-part">{{b.t}}</span><span class="shap-part"><span class="shap-part-2" style="width: {{b.w}}; background: {{b.c}}"></span></span
+                          ><span class="rq1-part-5">{{b.v}}</span>
+                        </div></x-for
+                      >
+                    </div>
+                    <p class="shap-text">Group totals grow with the number of features, so they show direction rather than exact importance.</p>
+                  </div>
+                  <div class="shap-box-3">
+                    <h4 class="shap-title">The ten features that matter most</h4>
+                    <p class="shap-text-2">
+                      Each dot is one charger in one test session. A dot on the right raised the score of that charger, and a dot on the left lowered it.
+                    </p>
+                  </div>
+                  <div class="sv">
+                    <p class="sk">
+                      <span>Feature value</span><span>Low</span><span class="shap-part-3" aria-hidden="true"></span><span>High</span><span class="dh">Direction</span>
+                    </p>
+                    <div class="rq3-box">
+                      <div class="sz" aria-hidden="true"><span class="shap-part-4"></span></div>
+                      <x-for each="{{topFeatures}}" as="f"
+                        ><div class="sw">
+                          <b
+                            >{{f.name}}<x-if test="{{f.axis}}"> <i>{{f.axis}}</i></x-if></b
+                          ><svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
+                            <x-for each="{{f.dots}}" as="p"><path d="{{p.path}}" stroke="{{p.color}}"></path></x-for></svg
+                          ><span class="{{f.kind}}"
+                            ><svg viewBox="0 0 28 18" width="28" height="18" aria-hidden="true"><path d="{{f.icon}}"></path></svg>{{f.direction}}</span
+                          >
+                        </div></x-for
+                      >
+                    </div>
+                    <div class="sw sa">
+                      <span></span
+                      ><span class="shap-part-5" aria-hidden="true"
+                        ><span class="shap-part-6">−4</span><span class="shap-part-7">−3</span><span class="shap-part-8">−2</span><span class="shap-part-9">−1</span
+                        ><span class="shap-part-10">0</span><span class="shap-part-11">1</span></span
+                      >
+                    </div>
+                    <p class="sa sn">Effect on the score (SHAP)</p>
+                  </div>
+                  <p class="rq3-text">
+                    The places around a charger point one way. More places and a short distance to lodging raise the score, and a site with few places open loses. The six
+                    user axes have no direction of their own, because the same value raises one site and lowers another. The next section shows this for U0.
+                  </p>
+                  <p class="shap-text-3">
+                    Places nearby and distance to lodging have one value per site, so their direction comes from eight sites. Part of the U10 effect is the same for all
+                    33 chargers and does not change their order.
+                  </p>
+                </section>
+                <section class="stack" id="i3">
+                  <div>
+                    <h3 class="section-title">Why the user axes point both ways</h3>
+                    <p class="shap-text-2">
+                      The same site gains for one driver and loses for another. U0, the kind of place a driver has charged at, has the largest effect of all features and
+                      shows this most clearly.
+                    </p>
+                  </div>
+                  <div class="sx">
+                    <div class="sy" aria-hidden="true">
+                      <span class="usersite-part">+1</span><span class="usersite-part-2">0</span><span class="usersite-part-3">−1</span>
+                    </div>
+                    <div class="sp">
+                      <svg viewBox="0 0 1000 1000" preserveAspectRatio="none" width="100%" height="100%" role="img" aria-label="{{sx.alt}}">
+                        <path d="M0 214H1000M0 785H1000" stroke="#ebe5f5" stroke-width="1"></path>
+                        <path d="M0 500H1000" stroke="#8d82a3" stroke-width="1.500" stroke-dasharray="5 4"></path>
+                        <g stroke-width="6" opacity=".34">
+                          <path d="{{sx.d1}}" stroke="#b58be8"></path>
+                          <path d="{{sx.d0}}" stroke="#5b2fb8"></path>
+                          <path d="{{sx.d2}}" stroke="#0f9d8a"></path>
+                        </g>
+                        <g stroke-width="4.500">
+                          <path d="{{sx.l1}}" stroke="#b58be8"></path>
+                          <path d="{{sx.l0}}" stroke="#5b2fb8"></path>
+                          <path d="{{sx.l2}}" stroke="#0f9d8a"></path>
+                        </g>
+                      </svg>
+                      <span class="sm" style="left: {{sx.a}}"><b class="usersite-label">A</b></span
+                      ><span class="sm dd" style="left: {{sx.d}}"><b class="usersite-label-2">D</b></span> <span class="sw1 usersite-part-4">Raises the score</span
+                      ><span class="sw1 usersite-part-5">Lowers the score</span>
+                    </div>
+                    <div class="sl" aria-hidden="true">
+                      <b class="usersite-label-3" style="top: {{sx.y0}}">Downtown</b><b class="usersite-label-4" style="top: {{sx.y1}}">Neighborhood</b
+                      ><b class="usersite-label-5" style="top: {{sx.y2}}">Public facility</b>
+                    </div>
+                    <p class="se"><span>← {{sx.lo}}</span><span>{{sx.hi}} →</span></p>
+                  </div>
+                  <p class="usersite-text" role="status">{{sx.p}}</p>
+                  <p class="note">
+                    SHAP values of U0 for drivers with a charging history, from the test sessions used in the SHAP analysis. The mean of each session is removed, so the
+                    values compare the sites within a session. Each dot is the mean of one site type in one session, and the lines are smoothed. A and D mark the two
+                    drivers from the cases.
+                  </p>
+                </section>
+              </x-if>
+              <div class="nt">
+                <button on:click="{{nx.go}}">
+                  <span>{{nx.l}}</span
+                  ><svg
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    width="18"
+                    height="18"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.400"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M5 12h14M13 6l6 6l-6 6"></path>
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </div>
+          <div class="usersite-box" aria-hidden="true" style="height: {{padH}}"></div>
+          <section class="tinted" id="conclusion">
+            <div class="end-box">
+              <h2 class="end-title">Conclusion &amp; Contributions</h2>
+              <div class="ki">
+                <p>Key insight</p>
+                <p>Nearby amenities help most when a user’s past tendency matches the character of the site.</p>
+              </div>
+              <div class="cb">
+                <div class="cw ch" aria-hidden="true"><span>Contribution</span><span>Prior work</span><span>This study</span></div>
+                <ol>
+                  <li class="cw">
+                    <h3><span aria-hidden="true">1</span>Amenity-aware choice as a ranking problem</h3>
+                    <p class="cp"><span class="cm1">Prior work: </span>Showed that amenities influence where drivers charge</p>
+                    <p class="ct">
+                      <span class="cm1">This study: </span>Verified as ranking performance on real usage logs, with Recall@5 and several models
+                      <button on:click="{{toR3}}">See RQ3</button>
+                    </p>
+                  </li>
+                  <li class="cw">
+                    <h3><span aria-hidden="true">2</span>The place around a charger as a ranking basis</h3>
+                    <p class="cp"><span class="cm1">Prior work: </span>Treated travel and charging time as waiting time to cut</p>
+                    <p class="ct">
+                      <span class="cm1">This study: </span>The surroundings used while charging become a basis for ranking, next to charger information
+                      <button on:click="{{toR1}}">See RQ1</button>
+                    </p>
+                  </li>
+                  <li class="cw">
+                    <h3><span aria-hidden="true">3</span>Three information layers, separated</h3>
+                    <p class="cp"><span class="cm1">Prior work: </span>Added charger, amenity and user signals all at once</p>
+                    <p class="ct">
+                      <span class="cm1">This study: </span>Stepwise phases, a 2×2 design and SHAP separate and quantify each layer
+                      <button on:click="{{toP}}">See the phases</button>
+                    </p>
+                  </li>
+                  <li class="cw">
+                    <h3><span aria-hidden="true">4</span>Amenity preference as an interaction</h3>
+                    <p class="cp"><span class="cm1">Prior work: </span>Observed that amenity preference differs across drivers</p>
+                    <p class="ct">
+                      <span class="cm1">This study: </span>In XGBoost, the effect grows when the amenity history of the user matches the site
+                      <button on:click="{{toR2}}">See RQ2</button>
+                    </p>
+                  </li>
+                </ol>
+              </div>
+            </div>
+          </section>
+        </section>
+
+        <footer class="footer-area">
+          <p class="footer-text">Master's Thesis, Korea University. Charging data: City of Palo Alto open data. Map data © OpenStreetMap contributors.</p>
+        </footer>
+      </div>
+    </template>
+
+    <script src="assets/data/sites.js"></script>
+    <script src="assets/data/drivers.js"></script>
+    <script src="assets/data/embedding.js"></script>
+    <script src="assets/data/results.js"></script>
+    <script src="assets/data/shap.js"></script>
+    <script src="assets/js/view.js"></script>
+    <script src="assets/js/app.js"></script>
+  </body>
+</html>
