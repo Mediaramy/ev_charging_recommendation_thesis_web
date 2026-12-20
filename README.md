@@ -20,7 +20,7 @@ Open `index.html` in a browser. Nothing has to be installed or built.
 | `assets/data/embedding.js` | The 16 axes of the user embedding |
 | `assets/data/results.js` | Results of the models and the two driver cases |
 | `assets/data/shap.js` | SHAP values of the two charts |
-| `assets/img/` | Maps and the tab icon |
+| `assets/img/` | Maps, the tab icon and the picture for shared links (`share.jpg`) |
 | `assets/fonts/` | Figtree |
 
 ## Data
