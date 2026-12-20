@@ -1,6 +1,6 @@
 # Rethinking EV Charging Station Recommendation
 
-The project page of the master's thesis *Rethinking EV Charging Station Recommendation: The Role of Nearby Amenities and User Context* by Lam Lee, Graduate School of SW·AI Convergence, Korea University. Advisor: Prof. SeongKu Kang.
+The project page of the 2027 master's thesis *Rethinking EV Charging Station Recommendation: The Role of Nearby Amenities and User Context* by Lam Lee, Graduate School of SW·AI Convergence, Korea University. Advisor: Prof. SeongKu Kang.
 
 ## Preview
 
